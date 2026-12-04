@@ -1,0 +1,6 @@
+*.pem
+.env
+rekindle.db
+.venv/
+__pycache__/
+.pytest_cache/
