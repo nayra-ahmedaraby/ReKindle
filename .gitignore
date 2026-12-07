@@ -1,0 +1,33 @@
+# --- secrets / env ---
+.env
+*.pem
+*.key
+
+# --- ML artifacts & data (never commit; see ml/README.md for download steps) ---
+ml/models/
+ml/data/
+ml/cache/
+mlruns/
+mlflow.db
+
+# --- python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# --- node ---
+node_modules/
+dist/
+.vite/
+
+# --- azure functions local ---
+local.settings.json
+.python_packages/
+
+# --- misc ---
+*.sqlite
+*.db
+.DS_Store
+Thumbs.db

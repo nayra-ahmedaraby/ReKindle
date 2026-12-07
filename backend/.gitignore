@@ -4,3 +4,4 @@ rekindle.db
 .venv/
 __pycache__/
 .pytest_cache/
+seed_data.json

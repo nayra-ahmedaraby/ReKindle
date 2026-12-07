@@ -1,49 +1,42 @@
 from contextlib import asynccontextmanager
-from importlib import import_module
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
+from app.config import settings
 from app.database import engine
 from app.models import Base
-
-ROUTER_NAMES = ("events", "schedule", "push", "reminders", "facts", "chat")
-
-
-def _load(module_path: str):
-    """Import a module, or return None if that module itself does not exist yet.
-
-    Until Members 2 and 3 merge their files, their routers and the scheduler are
-    simply skipped. Once everything is merged this can be replaced by the plain
-    imports from the README. A real error inside an existing module still raises.
-    """
-    try:
-        return import_module(module_path)
-    except ModuleNotFoundError as ex:
-        if ex.name == module_path:
-            return None
-        raise
-
-
-scheduler_module = _load("app.services.scheduler")
+from app.routers import auth, chat, events, facts, push, reminders, schedule
+from app.routers.auth import require_caregiver
+from app.services.scheduler import scheduler
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.AUTH_REQUIRED and not settings.AUTH_SECRET:
+        raise RuntimeError("AUTH_REQUIRED is true but AUTH_SECRET is empty in .env")
     Base.metadata.create_all(engine)
-    if scheduler_module:
-        scheduler_module.scheduler.start()
+    scheduler.start()
     yield
-    if scheduler_module:
-        scheduler_module.scheduler.shutdown()
+    scheduler.shutdown()
 
 
 app = FastAPI(title="Rekindle API", lifespan=lifespan)
 
-# Lets the frontend call the API from a different origin
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Lets the frontend call the API from a different origin (CORS_ORIGINS in .env)
+app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
-for name in ROUTER_NAMES:
-    module = _load(f"app.routers.{name}")
-    if module:
-        app.include_router(module.router)
+# Caregiver only (when AUTH_REQUIRED is true)
+for module in (events, facts, chat):
+    app.include_router(module.router, dependencies=[Depends(require_caregiver)])
+
+# Patient view and sign-in: always open. GET /schedule?date= guards itself.
+for module in (auth, schedule, push, reminders):
+    app.include_router(module.router)
+
+# Small pages for the team, to try things before the real frontend is ready
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+app.mount("/push-test", StaticFiles(directory=_BACKEND_DIR / "push_test", html=True), name="push-test")
+app.mount("/chat-test", StaticFiles(directory=_BACKEND_DIR / "chat_test", html=True), name="chat-test")

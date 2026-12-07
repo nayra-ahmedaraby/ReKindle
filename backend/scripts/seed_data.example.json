@@ -1,0 +1,44 @@
+{
+  "patient": { "name": "Hassan Ibrahim" },
+
+  "events": [
+    {
+      "type": "medication",
+      "title": "دواء الصبح",
+      "message": "وقت دواء الصبح",
+      "start_date": "2026-12-07",
+      "time_of_day": "08:00",
+      "recurrence": "daily"
+    },
+    {
+      "type": "appointment",
+      "title": "موعد دكتور القلب",
+      "message": "النهارده عندك موعد مع دكتور القلب د. سامي",
+      "start_date": "2026-12-10",
+      "time_of_day": "11:00",
+      "recurrence": "none"
+    },
+    {
+      "type": "activity",
+      "title": "زيارة العيلة",
+      "message": "أحمد جاي يزورك النهارده",
+      "start_date": "2026-12-07",
+      "time_of_day": "17:00",
+      "recurrence": "weekly",
+      "days_of_week": "4",
+      "end_date": null
+    }
+  ],
+
+  "people": [
+    { "name": "منى", "relation": "بنت", "note": "ساكنة في الإسكندرية" },
+    { "name": "أحمد", "relation": "ابن", "note": "بيزوره كل جمعة" }
+  ],
+
+  "facts": [
+    "بنته الكبيرة اسمها منى وساكنة في الإسكندرية.",
+    "كان بيشتغل مدرس رياضيات لمدة 30 سنة."
+  ],
+
+  "add_test_event": true
+}

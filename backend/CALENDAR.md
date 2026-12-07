@@ -8,7 +8,7 @@ Files I own:
 | `app/routers/events.py` | Event CRUD (add, list, edit, soft delete) with validation |
 | `app/routers/schedule.py` | `GET /schedule/today` and `GET /schedule?date=YYYY-MM-DD` |
 | `scripts/seed.py` | Fills the database with the fake patient |
-| `tests/` | 55 tests (occurrences, events API, schedule API, seed) |
+| `tests/` | 65 calendar tests (occurrences, events API, schedule API, seed) |
 
 ## Run it (from the `backend` folder)
 
@@ -38,12 +38,16 @@ get_occurrences(db, patient_id, date.today())
 - `recurrence`: `none` | `daily` | `weekly`
 - `days_of_week`: only for `weekly`, a string like `"0,2,4"` (Monday = 0 ... Sunday = 6)
 - `end_date`: optional, the last day the event can happen (inclusive)
-- `time_of_day`: `"HH:MM"` in Cairo time (seconds are dropped, time zones are rejected)
+- `time_of_day`: `"HH:MM"` in Cairo time (the server reads the clock through `app/clock.py`) (seconds are dropped, time zones are rejected)
 - `DELETE` is a soft delete (`is_active = false`); a deleted event answers 404 afterwards
 
 ## Notes
 
-- `app/main.py` skips routers/services that do not exist yet (push, reminders, facts, chat, scheduler),
-  so the calendar runs alone. After all three parts are merged, the plain imports from the README can replace it.
+- All three parts are merged now, so `app/main.py` uses the plain imports from the README.
 - The seed's patient-facing texts and approved facts are in Arabic on purpose (the chatbot answers in the
   language of the question). English translations are in the comments of `scripts/seed.py`.
+- To fill the database with your own data instead of the built-in patient, copy
+  `scripts/seed_data.example.json` to `seed_data.json`, edit it, and run
+  `python -m scripts.seed --file seed_data.json`. Events follow the same rules as `POST /events`.
+  `seed_data.json` is in `.gitignore`. The chatbot question set (`tests/chat_questions.json`)
+  matches the built-in patient only.

@@ -9,8 +9,10 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app import clock
 from app.config import settings
 from app.database import get_db
+from app.routers.auth import require_caregiver
 from app.services.occurrences import get_occurrences
 
 router = APIRouter(prefix="/schedule", tags=["schedule"])
@@ -26,10 +28,10 @@ class OccurrenceOut(BaseModel):
 
 @router.get("/today", response_model=list[OccurrenceOut])
 def schedule_today(db: Session = Depends(get_db)):
-    return get_occurrences(db, settings.PATIENT_ID, date.today())
+    return get_occurrences(db, settings.PATIENT_ID, clock.today())
 
 
-@router.get("", response_model=list[OccurrenceOut])
+@router.get("", response_model=list[OccurrenceOut], dependencies=[Depends(require_caregiver)])
 def schedule_for_day(
     day: date = Query(alias="date", description="The day to show, as YYYY-MM-DD"),
     db: Session = Depends(get_db),

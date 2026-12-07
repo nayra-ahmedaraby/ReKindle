@@ -1,6 +1,7 @@
+from app import clock
 from datetime import date, timedelta
 
-TODAY = date.today()
+TODAY = clock.today()
 
 
 def event(**changes):

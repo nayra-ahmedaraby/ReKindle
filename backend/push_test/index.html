@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekindle push test</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #f4f6f8; color: #1c2733; }
+  h1 { font-size: 20px; }
+  button { font-size: 17px; padding: 12px 16px; margin: 6px 6px 6px 0; border: 0; border-radius: 8px; background: #1f6f8b; color: #fff; }
+  button.secondary { background: #5c6b78; }
+  #log { white-space: pre-wrap; background: #fff; border-radius: 8px; padding: 12px; margin-top: 12px; min-height: 80px; font-size: 14px; }
+  #reminder { display: none; position: fixed; inset: 0; background: #12344a; color: #fff; text-align: center;
+              flex-direction: column; justify-content: center; padding: 24px; }
+  #reminder h2 { font-size: 40px; margin: 0 0 16px; }
+  #reminder p { font-size: 28px; margin: 0; }
+</style>
+</head>
+<body>
+<h1>Rekindle push test</h1>
+<p>For the team only. Open this page on the patient's device (HTTPS or localhost).</p>
+<button id="subscribe">1. Subscribe this browser</button>
+<button id="test">2. Send a test push</button>
+<button id="unsubscribe" class="secondary">Unsubscribe</button>
+<div id="log"></div>
+
+<!-- What the patient view does: show the active reminder full-screen, no input -->
+<div id="reminder"><h2 id="r-title"></h2><p id="r-message"></p></div>
+
+<script>
+const logBox = document.getElementById("log");
+const log = (text) => { logBox.textContent += text + "\n"; };
+
+function keyToBytes(base64url) {
+  const padded = base64url.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - base64url.length % 4) % 4);
+  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+}
+
+async function registration() {
+  return navigator.serviceWorker.register("sw.js");
+}
+
+document.getElementById("subscribe").onclick = async () => {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      return log("This browser does not support Web Push here (on iPhone, add the page to the home screen first).");
+    }
+    if (await Notification.requestPermission() !== "granted") return log("Notifications were not allowed.");
+    const keyResponse = await fetch("/push/vapid-public-key");
+    if (!keyResponse.ok) return log("The server has no VAPID_PUBLIC_KEY in .env.");
+    const { public_key } = await keyResponse.json();
+    const reg = await registration();
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(public_key) });
+    const saved = await fetch("/push/subscribe", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()),
+    });
+    log(saved.ok ? "Subscribed." : "The server refused the subscription: " + saved.status);
+  } catch (err) { log("Subscribe failed: " + err); }
+};
+
+document.getElementById("test").onclick = async () => {
+  const r = await fetch("/reminders/test", { method: "POST" });
+  log("Test push: " + JSON.stringify(await r.json()));
+};
+
+document.getElementById("unsubscribe").onclick = async () => {
+  const reg = await registration();
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return log("This browser is not subscribed.");
+  await fetch("/push/subscribe", {
+    method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }),
+  });
+  await sub.unsubscribe();
+  log("Unsubscribed.");
+};
+
+// The fallback that works without push: poll every 30 seconds
+async function poll() {
+  try {
+    const items = await (await fetch("/reminders/active")).json();
+    const box = document.getElementById("reminder");
+    if (items.length) {
+      const latest = items[items.length - 1];
+      document.getElementById("r-title").textContent = latest.title;
+      document.getElementById("r-message").textContent = latest.message;
+      box.style.display = "flex";
+    } else {
+      box.style.display = "none";
+    }
+  } catch (err) { /* server not reachable: try again next time */ }
+}
+poll();
+setInterval(poll, 30000);
+</script>
+</body>
+</html>
