@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.database import engine
 from app.models import Base
-from app.routers import auth, chat, events, facts, push, reminders, schedule
+from app.routers import auth, chat, events, facts, patient, push, reminders, schedule
 from app.routers.auth import require_caregiver
 from app.services.scheduler import scheduler
 
@@ -29,14 +29,16 @@ app = FastAPI(title="Rekindle API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 # Caregiver only (when AUTH_REQUIRED is true)
-for module in (events, facts, chat):
+for module in (events, facts, chat, patient):
     app.include_router(module.router, dependencies=[Depends(require_caregiver)])
 
-# Patient view and sign-in: always open. GET /schedule?date= guards itself.
+# Patient view and sign-in: always open. GET /schedule?date=, POST /push/subscribe and
+# POST /reminders/test guard themselves.
 for module in (auth, schedule, push, reminders):
     app.include_router(module.router)
 
 # Small pages for the team, to try things before the real frontend is ready
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
-app.mount("/push-test", StaticFiles(directory=_BACKEND_DIR / "push_test", html=True), name="push-test")
-app.mount("/chat-test", StaticFiles(directory=_BACKEND_DIR / "chat_test", html=True), name="chat-test")
+if settings.TEST_PAGES:
+    app.mount("/push-test", StaticFiles(directory=_BACKEND_DIR / "push_test", html=True), name="push-test")
+    app.mount("/chat-test", StaticFiles(directory=_BACKEND_DIR / "chat_test", html=True), name="chat-test")

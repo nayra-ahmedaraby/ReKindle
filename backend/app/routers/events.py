@@ -5,13 +5,14 @@ GET    /events        all active events
 PUT    /events/{id}   edit (send the full event again)
 DELETE /events/{id}   soft delete (is_active = false)
 """
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
+from app import clock
 from app.config import settings
 from app.database import get_db
 from app.models import Event
@@ -66,7 +67,20 @@ class EventIn(BaseModel):
             self.days_of_week = None                       # only meaningful for weekly events
         if self.end_date and self.end_date < self.start_date:
             raise ValueError("end_date must not be before start_date")
+        if self.recurrence == "weekly" and self.end_date:
+            wanted = {int(d) for d in self.days_of_week.split(",")}
+            span = min((self.end_date - self.start_date).days, 6)
+            if not any((self.start_date + timedelta(days=i)).weekday() in wanted for i in range(span + 1)):
+                raise ValueError("none of days_of_week falls between start_date and end_date")
         return self
+
+    def last_moment(self) -> datetime | None:
+        """When the event happens for the last time, or None if it repeats with no end."""
+        if self.recurrence == "none":
+            return datetime.combine(self.start_date, self.time_of_day)
+        if self.end_date:
+            return datetime.combine(self.end_date, self.time_of_day)
+        return None
 
 
 class EventOut(BaseModel):
@@ -87,6 +101,10 @@ class EventOut(BaseModel):
     updated_at: datetime
 
 
+def _now() -> datetime:
+    return clock.now()
+
+
 def _get_active_event(db: Session, event_id: int) -> Event:
     """Find an active event of the patient, or answer 404 (a deleted event counts as missing)."""
     event = (
@@ -101,6 +119,9 @@ def _get_active_event(db: Session, event_id: int) -> Event:
 
 @router.post("", response_model=EventOut, status_code=status.HTTP_201_CREATED)
 def create_event(body: EventIn, db: Session = Depends(get_db)):
+    last = body.last_moment()
+    if last is not None and clock.to_instant(last) <= clock.to_instant(_now()):
+        raise HTTPException(status_code=422, detail="This event is already over: its last time is in the past")
     event = Event(patient_id=settings.PATIENT_ID, **body.model_dump())
     db.add(event)
     db.commit()

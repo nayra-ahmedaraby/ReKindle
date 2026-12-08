@@ -13,7 +13,7 @@ from importlib import import_module
 from sqlalchemy.orm import Session
 
 from app import clock
-from app.models import ApprovedFact, Event, FamiliarPerson, Patient
+from app.models import ApprovedFact, Event, FamiliarPerson, Patient, ReminderAck
 
 WEEKDAY_NAMES = {
     0: "Monday (الإثنين)",
@@ -131,9 +131,10 @@ def retrieve_context(
     question: str = "",
     today: date | None = None,
     lookahead_days: int = 7,
+    now: datetime | None = None,
 ) -> dict:
     """Retrieve all active grounded records for the patient in Cairo time."""
-    now = clock.now()
+    now = now or clock.now()
     current_day = today or now.date()
 
     patient = db.query(Patient).filter(Patient.id == patient_id).first()
@@ -166,6 +167,22 @@ def retrieve_context(
         future_day = current_day + timedelta(days=offset)
         for occ in resolve_occurrences(db, patient_id, future_day):
             upcoming_occurrences.append({"date": future_day, **occ})
+
+    # What was already due yesterday and today, and whether the patient pressed "Done"
+    confirmations: list[dict] = []
+    for day in (current_day - timedelta(days=1), current_day):
+        for occ in resolve_occurrences(db, patient_id, day):
+            due_at = clock.normalize(occ["due_at"])
+            if clock.to_instant(occ["due_at"]) <= clock.to_instant(now):
+                confirmations.append({"event_id": occ["event_id"], "type": occ["type"], "title": occ["title"],
+                                      "due_at": due_at, "done_at": None})
+    if confirmations:
+        acks = {
+            (a.event_id, a.due_at): a.done_at
+            for a in db.query(ReminderAck).filter(ReminderAck.due_at.in_([c["due_at"] for c in confirmations]))
+        }
+        for c in confirmations:
+            c["done_at"] = acks.get((c["event_id"], c["due_at"]))
 
     items: list[dict] = []
     if patient is not None:
@@ -258,6 +275,14 @@ def retrieve_context(
         lines.append("(none)")
     lines.append("")
 
+    lines.append('=== REMINDER CONFIRMATIONS (patient pressed "Done"; any other due reminder of yesterday/today has none) ===')
+    pressed = [c for c in confirmations if c["done_at"]]
+    for c in pressed:
+        lines.append(f"event:{c['event_id']} due {c['due_at'].strftime('%Y-%m-%d %H:%M')} | Done pressed {c['done_at'].strftime('%H:%M')}")
+    if not pressed:
+        lines.append("(none)")
+    lines.append("")
+
     lines.append(f"=== UPCOMING SCHEDULE (NEXT {lookahead_days} DAYS, CAIRO TIME) ===")
     if upcoming_occurrences:
         for occ in upcoming_occurrences:
@@ -272,6 +297,8 @@ def retrieve_context(
         "used_occurrences_service": used_occurrences_service,
         "items": items,
         "by_id": by_id,
+        "patient_name": patient.name if patient is not None else None,
+        "confirmations": confirmations,
         "today_occurrences": today_occurrences,
         "upcoming_occurrences": upcoming_occurrences,
         "context_text": "\n".join(lines),

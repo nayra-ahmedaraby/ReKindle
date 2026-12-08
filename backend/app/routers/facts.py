@@ -8,7 +8,7 @@ PATCH /facts/{id}/deactivate   soft-deactivate an approved fact
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -24,6 +24,14 @@ class FactIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     text: str = Field(min_length=1)
+
+    @field_validator("text")
+    @classmethod
+    def not_too_long(cls, v: str) -> str:
+        # Every fact goes into each chatbot prompt, so one huge fact would break the chat
+        if len(v) > settings.FACT_MAX_CHARS:
+            raise ValueError(f"A fact can be at most {settings.FACT_MAX_CHARS} characters")
+        return v
 
 
 class FactOut(BaseModel):
@@ -67,6 +75,16 @@ def list_facts(db: Session = Depends(get_db)):
 
 @router.post("", response_model=FactOut, status_code=status.HTTP_201_CREATED)
 def create_fact(body: FactIn, db: Session = Depends(get_db)):
+    active = (
+        db.query(ApprovedFact)
+        .filter(ApprovedFact.patient_id == settings.PATIENT_ID, ApprovedFact.is_active.is_(True))
+        .count()
+    )
+    if active >= settings.MAX_ACTIVE_FACTS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"There are already {settings.MAX_ACTIVE_FACTS} active facts; deactivate one first",
+        )
     fact = ApprovedFact(patient_id=settings.PATIENT_ID, text=body.text)
     db.add(fact)
     db.commit()

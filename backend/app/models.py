@@ -74,4 +74,14 @@ class ReminderLog(Base):
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id"))
     due_at: Mapped[datetime]
     sent_at: Mapped[datetime | None]
-    status: Mapped[str] = mapped_column(String(10))       # sent | failed
+    status: Mapped[str] = mapped_column(String(10))       # sent | partial | failed
+
+
+class ReminderAck(Base):
+    """The patient pressed "Done" on a reminder. A confirmation by the patient, not proof of intake."""
+    __tablename__ = "reminder_acks"
+    __table_args__ = (UniqueConstraint("event_id", "due_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id"))
+    due_at: Mapped[datetime]
+    done_at: Mapped[datetime] = mapped_column(default=clock.now)

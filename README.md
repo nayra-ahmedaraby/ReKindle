@@ -818,7 +818,8 @@ reference now; where it differs from the snippets above, the code is right:
 | Backup LLM | `LLM_BACKUP_MODEL` (and optionally `LLM_BACKUP_BASE_URL`, `LLM_BACKUP_API_KEY`): used automatically when the main model is rate limited or down |
 | Own data | `python -m scripts.seed --file seed_data.json` (see `backend/CALENDAR.md`) |
 
-Details per part: `backend/CALENDAR.md`, `backend/REMINDERS.md`. Tests: `pytest` from `backend` (213 tests).
+Details per part: `backend/CALENDAR.md`, `backend/REMINDERS.md`. Tests: `pytest` from `backend` (302 tests).
+**Fixes after the December 8 code review, including three changes the frontend must know about:** `backend/FIXES.md`.
 **Turning sign-in on:** in `.env` set `AUTH_REQUIRED=true`, a long random `AUTH_SECRET` and a
 `CAREGIVER_PASSWORD`, run the seed again (it stores only the password hash), restart the server.
 In `/docs` use the "Authorize" button with the `access_token` from `POST /auth/login`.

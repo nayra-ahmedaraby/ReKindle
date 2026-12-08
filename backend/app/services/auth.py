@@ -49,22 +49,40 @@ def _sign(payload: str) -> str:
     return _b64(hmac.new(settings.AUTH_SECRET.encode(), payload.encode(), hashlib.sha256).digest())
 
 
-def create_token(caregiver_id: int) -> tuple[str, datetime]:
+def password_fingerprint(password_hash: str) -> str:
+    """A short mark of the stored hash, put in tokens so a password change ends old tokens."""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
+
+
+def create_token(caregiver_id: int, password_hash: str | None = None) -> tuple[str, datetime]:
     """Return (token, expires_at)."""
-    expires_at = (clock.now() + timedelta(hours=settings.AUTH_TOKEN_HOURS)).replace(microsecond=0)
-    payload = _b64(json.dumps({"caregiver_id": caregiver_id, "exp": expires_at.isoformat()}).encode())
+    # Real hours are added, so the lifetime is the same on the nights the clock changes
+    expires = clock.to_instant(clock.now().replace(microsecond=0)) + timedelta(hours=settings.AUTH_TOKEN_HOURS)
+    expires_at = clock.from_instant(expires)
+    data = {"caregiver_id": caregiver_id, "exp": expires.isoformat()}
+    if password_hash is not None:
+        data["pw"] = password_fingerprint(password_hash)
+    payload = _b64(json.dumps(data).encode())
     return f"{payload}.{_sign(payload)}", expires_at
 
 
-def read_token(token: str) -> int | None:
-    """Return the caregiver id of a valid, unexpired token, otherwise None."""
+def read_token_data(token: str) -> dict | None:
+    """Return the payload of a valid, unexpired token, otherwise None."""
     try:
         payload, signature = token.split(".")
         if not hmac.compare_digest(signature, _sign(payload)):
             return None
         data = json.loads(_unb64(payload))
-        if datetime.fromisoformat(data["exp"]) <= clock.now():
+        # Compared as real moments, so the two clock changes a year do not shift the expiry
+        if clock.to_instant(datetime.fromisoformat(data["exp"])) <= clock.to_instant(clock.now()):
             return None
-        return int(data["caregiver_id"])
+        data["caregiver_id"] = int(data["caregiver_id"])
+        return data
     except (ValueError, KeyError, TypeError):
         return None
+
+
+def read_token(token: str) -> int | None:
+    """Return the caregiver id of a valid, unexpired token, otherwise None."""
+    data = read_token_data(token)
+    return data["caregiver_id"] if data else None

@@ -26,6 +26,7 @@
 
 <!-- What the patient view does: show the active reminder full-screen, no input -->
 <div id="reminder"><h2 id="r-title"></h2><p id="r-message"></p></div>
+  <button id="r-done" style="margin-top:24px;font-size:28px;padding:14px 48px">تم ✓</button>
 
 <script>
 const logBox = document.getElementById("log");
@@ -75,6 +76,18 @@ document.getElementById("unsubscribe").onclick = async () => {
   log("Unsubscribed.");
 };
 
+// "تم": the patient confirms the reminder; it leaves the screen and the caregiver can see the time
+let shown = null;
+document.getElementById("r-done").onclick = async () => {
+  if (!shown) return;
+  await fetch("/reminders/ack", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event_id: shown.event_id, due_at: shown.due_at }),
+  });
+  log("Done pressed for: " + shown.title);
+  poll();
+};
+
 // The fallback that works without push: poll every 30 seconds
 async function poll() {
   try {
@@ -82,6 +95,7 @@ async function poll() {
     const box = document.getElementById("reminder");
     if (items.length) {
       const latest = items[items.length - 1];
+      shown = latest;
       document.getElementById("r-title").textContent = latest.title;
       document.getElementById("r-message").textContent = latest.message;
       box.style.display = "flex";

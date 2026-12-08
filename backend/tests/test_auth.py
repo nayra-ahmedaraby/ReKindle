@@ -147,7 +147,15 @@ def test_patient_view_never_needs_a_token(client, auth_on, path):
     assert client.get(path).status_code == 200
 
 
-def test_patient_can_subscribe_to_push_without_a_token(client, auth_on):
+def test_push_setup_needs_the_caregiver_token_when_auth_is_on(client, caregiver, auth_on):
+    """A stranger must not be able to register a device and receive the patient's reminders."""
+    sub = {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": "p", "auth": "a"}}
+    assert client.post("/push/subscribe", json=sub).status_code == 401
+    assert client.post("/reminders/test").status_code == 401
+    assert client.post("/push/subscribe", json=sub, headers=bearer(client)).status_code == 201
+
+
+def test_push_setup_is_open_while_auth_is_off(client):
     sub = {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": "p", "auth": "a"}}
     assert client.post("/push/subscribe", json=sub).status_code == 201
 

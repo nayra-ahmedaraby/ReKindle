@@ -5,7 +5,7 @@ Using now() and today() from here keeps reminders correct even when the
 machine running the server is set to another time zone.
 """
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.config import settings
@@ -39,3 +39,30 @@ def now() -> datetime:
 def today() -> date:
     """The current Cairo date."""
     return now().date()
+
+
+def to_instant(wall: datetime) -> datetime:
+    """The real moment a Cairo wall-clock time stands for (UTC), for comparing and subtracting.
+
+    Needed on the two nights a year the clock changes. A time that is skipped in
+    spring (00:30 when 00:00 jumps to 01:00) counts as one hour later; a time that
+    happens twice in autumn counts as its first occurrence, unless it came from
+    now() during the second one.
+    """
+    if _ZONE is None or wall.tzinfo is not None:
+        return wall
+    return wall.replace(tzinfo=_ZONE).astimezone(timezone.utc)
+
+
+def normalize(wall: datetime) -> datetime:
+    """The wall-clock time as the clock really shows it (a skipped 00:30 becomes 01:30)."""
+    if _ZONE is None or wall.tzinfo is not None:
+        return wall
+    return to_instant(wall).astimezone(_ZONE).replace(tzinfo=None, fold=0)
+
+
+def from_instant(moment: datetime) -> datetime:
+    """The Cairo wall-clock time of a moment returned by to_instant()."""
+    if _ZONE is None or moment.tzinfo is None:
+        return moment
+    return moment.astimezone(_ZONE).replace(tzinfo=None, fold=0)
