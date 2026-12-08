@@ -50,12 +50,15 @@ Two caveats apply to all of these:
 | 7: browser vs Python | Chrome, WASM | Alignment pixel-identical, embedding cosine ≥ 0.999999, overlay decisions 100% identical on 119 frames |
 | 7: browser latency | laptop, and Chrome's 4× / 6× CPU slowdown as a phone proxy | 60 ms per 720p frame on a laptop. 4×: 244–341 ms; 6×: 380–512 ms. About 2 s to a name in the worst case. |
 
+| 8: official LFW pairs (6,000 pairs, 10-fold) | MobileFaceNet + BlazeFace | Accuracy 99.25% ± 0.30, AUC 0.996, 0 missed faces. At tau 0.28: 98.1% of same-person pairs accepted, 0.03% of different-person pairs. R50: 99.50%. Original FaceNet + MTCNN: 97.27%. |
+| 8: slices by perceived attribute (LFW attribute labels), at tau 0.28 | MobileFaceNet | Women's same-person pairs rejected 3.3% (95% CI 2.2–5.0) vs men 1.1% (0.8–1.7): a safe failure ("unknown"), but lower availability for women. Too few Black (60) and Asian (135) same-person pairs, and too few different-person pairs per group, to judge false matches by group. |
+
 **Other findings:**
 - **Detector choice.** ArcFace R50 is as accurate on clean faces, but at 167 MB it is too large for the browser. The old MTCNN detector missed 14% of faces with sunglasses; BlazeFace misses under 1%.
 - **Remaining false matches** come from a few strangers who look like an enrolled person. Stricter voting doesn't remove them.
 
 **Not yet done:**
-- real consented clips (Step 6, the go/no-go test; see [STEP6_PROTOCOL.md](STEP6_PROTOCOL.md));
+- real consented clips (Step 6, the go/no-go test; see [STEP6_PROTOCOL.md](STEP6_PROTOCOL.md)), which must also check demographic slices that LFW can't (balanced participants);
 - latency on a real phone;
 - a licence decision on the model weights.
 
@@ -85,6 +88,7 @@ Two caveats apply to all of these:
 | Stage 2 (simulated video) | `python run_stage2.py --threshold threshold_arcface-w600k_mbf_mediapipe.json` |
 | Step 6 data collection and evaluation | `python capture_clips.py ...`, then `python run_stage3.py --threshold threshold_arcface-w600k_mbf_mediapipe_refine.json` |
 | Browser app | see [web/README.md](web/README.md) |
+| Step 8: official LFW pairs and slices | download `lfw_attributes.txt` from https://www.cs.columbia.edu/CAVE/databases/pubfig/download/lfw_attributes.txt, then `./run_lfw_pairs_all.sh` |
 | Tests | `python -m pytest -q tests/` · `node --test web/tests/` · `python -m pytest -q web/tests/test_web.py` (after `python web/tools/make_fixtures.py`) |
 
 Machine notes:

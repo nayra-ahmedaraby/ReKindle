@@ -28,3 +28,7 @@ web/.cert/
 web/vendor/
 web/models/
 web/fixtures/
+
+# Step 8 inputs/outputs: third-party attribute file (download) and regenerable results
+lfw_attributes.txt
+lfw_pairs*.json
