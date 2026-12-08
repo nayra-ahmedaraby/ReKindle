@@ -1,0 +1,12 @@
+{
+  "tau": 0.3,
+  "delta": 0.05,
+  "top_k": 2,
+  "ident_tol": 0.005,
+  "locked": true,
+  "embedder": "arcface",
+  "model": "arcface-w600k_r50",
+  "flip": false,
+  "detector": "mediapipe",
+  "arcface_path": "w600k_r50.onnx"
+}
