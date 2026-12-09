@@ -33,8 +33,23 @@ window.__rekindle = stats;
 
 function setStatus(s) { $("status").textContent = s; }
 
+// MediaPipe's face detector uploads every frame through WebGL, even with the CPU delegate.
+// Without WebGL it fails later with "reading 'activeTexture'", so check up front.
+function hasWebGL() {
+  try {
+    const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch { return false; }
+}
+
 async function init() {
   try {
+    if (!hasWebGL()) {
+      throw new Error("this browser has WebGL turned off, and the face detector needs it. " +
+        "Firefox: open about:config, set webgl.force-enabled to true, and restart (about:support → Graphics shows the WebGL status). " +
+        "Chrome: Settings → System → turn on \"Use graphics acceleration when available\" and relaunch; " +
+        "if chrome://gpu still shows WebGL as unavailable, start Chrome with --ignore-gpu-blocklist.");
+    }
     setStatus("Loading face models (on this device)…");
     [state.detector, state.embedder] = await Promise.all([BlazeFace.create(), Embedder.create()]);
     if (state.embedder.modelVersion !== LOCKED.modelVersion) throw new Error("model / threshold mismatch");
