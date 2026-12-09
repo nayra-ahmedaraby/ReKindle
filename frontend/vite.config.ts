@@ -26,6 +26,9 @@ export default defineConfig(({ mode }) => {
         "/facts": proxyConfig,
         "/chat": proxyConfig,
         "/patient": proxyConfig,
+        "/people": proxyConfig,
+        "/face-api": proxyConfig,
+        "/face": proxyConfig,
       },
     },
   };

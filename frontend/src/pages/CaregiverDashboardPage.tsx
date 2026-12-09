@@ -10,20 +10,23 @@ import {
   Monitor,
   RefreshCw,
   Settings,
+  Users,
 } from "lucide-react";
 import { ApiError, patientApi } from "../api/client";
 import { ChatbotTab } from "../components/caregiver/ChatbotTab";
 import { EventsTab } from "../components/caregiver/EventsTab";
 import { FactsTab } from "../components/caregiver/FactsTab";
+import { PeopleTab } from "../components/caregiver/PeopleTab";
 import { ScheduleTab } from "../components/caregiver/ScheduleTab";
 import { SettingsTab } from "../components/caregiver/SettingsTab";
 import { useAuth } from "../context/AuthContext";
 
-type TabKey = "schedule" | "events" | "chat" | "facts" | "settings";
+type TabKey = "schedule" | "events" | "people" | "chat" | "facts" | "settings";
 
 const TABS: Array<{ key: TabKey; label: string; icon: typeof CalendarDays }> = [
   { key: "schedule", label: "الجدول والتأكيدات", icon: CalendarDays },
   { key: "events", label: "الأحداث والأدوية", icon: ListChecks },
+  { key: "people", label: "الأشخاص والوجه", icon: Users },
   { key: "chat", label: "المساعد الذكي", icon: Bot },
   { key: "facts", label: "الحقائق المعتمدة", icon: BookOpen },
   { key: "settings", label: "الإعدادات والإشعارات", icon: Settings },
@@ -188,6 +191,7 @@ export function CaregiverDashboardPage() {
             onEventsChanged={() => setEventsVersion((v) => v + 1)}
           />
         )}
+        {activeTab === "people" && <PeopleTab />}
         {activeTab === "chat" && (
           <ChatbotTab onEventAdded={() => setEventsVersion((v) => v + 1)} />
         )}

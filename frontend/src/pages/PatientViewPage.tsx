@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Clock, Settings, Sun, WifiOff } from "lucide-react";
+import { Bell, Camera, Clock, Settings, Sun, WifiOff } from "lucide-react";
 import { ApiError, patientApi, remindersApi, scheduleApi } from "../api/client";
 import { EventTypeBadge } from "../components/EventTypeBadge";
 import { FullScreenReminder } from "../components/FullScreenReminder";
@@ -136,14 +136,23 @@ export function PatientViewPage() {
           </div>
         )}
 
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center justify-between flex-wrap gap-3 mb-5">
           <h2 className="text-2xl sm:text-3xl font-bold text-[#0f3d4c]">
             مواعيد وأدوية اليوم
           </h2>
-          <span className="inline-flex items-center gap-1.5 text-sm text-slate-600 bg-white border border-slate-200 rounded-full px-3.5 py-1.5">
-            <Bell className="w-4 h-4 text-teal-700" />
-            <span>التحديث تلقائي</span>
-          </span>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <a
+              href="/face/"
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#0f3d4c] hover:bg-[#145063] text-white font-bold px-4 py-2 text-sm sm:text-base shadow-sm transition"
+            >
+              <Camera className="w-5 h-5" />
+              <span>التعرّف على الأشخاص</span>
+            </a>
+            <span className="inline-flex items-center gap-1.5 text-sm text-slate-600 bg-white border border-slate-200 rounded-full px-3.5 py-1.5">
+              <Bell className="w-4 h-4 text-teal-700" />
+              <span>التحديث تلقائي</span>
+            </span>
+          </div>
         </div>
 
         {loading ? (

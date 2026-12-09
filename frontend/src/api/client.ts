@@ -1,23 +1,27 @@
-import type {
-  AckIn,
-  AckOut,
-  ActiveReminderOut,
-  CaregiverOut,
-  ChatIn,
-  ChatOut,
-  ConfirmationOut,
-  EventIn,
-  EventOut,
-  FactIn,
-  FactOut,
-  LoginIn,
-  OccurrenceOut,
-  PatientIn,
-  PatientOut,
-  SubscriptionOut,
-  TestPushOut,
-  TokenOut,
-  VapidKeyOut,
+import {
+  type AckIn,
+  type AckOut,
+  type ActiveReminderOut,
+  type CaregiverOut,
+  type ChatIn,
+  type ChatOut,
+  type ConfirmationOut,
+  type DeviceLinkOut,
+  type EventIn,
+  type EventOut,
+  type FactIn,
+  type FactOut,
+  type InviteOut,
+  type LoginIn,
+  type OccurrenceOut,
+  type PatientIn,
+  type PatientOut,
+  type PersonIn,
+  type PersonOut,
+  type SubscriptionOut,
+  type TestPushOut,
+  type TokenOut,
+  type VapidKeyOut,
 } from "../types/api";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
@@ -238,4 +242,31 @@ export const chatApi = {
       body: JSON.stringify(body),
       auth: true,
     }),
+};
+
+export const peopleApi = {
+  list: () => request<PersonOut[]>("/people", { auth: true }),
+  create: (body: PersonIn) =>
+    request<PersonOut>("/people", {
+      method: "POST",
+      body: JSON.stringify(body),
+      auth: true,
+    }),
+  remove: (id: number) =>
+    request<void>(`/people/${id}`, {
+      method: "DELETE",
+      auth: true,
+    }),
+  removeFace: (id: number) =>
+    request<void>(`/people/${id}/face`, {
+      method: "DELETE",
+      auth: true,
+    }),
+  createInvite: (id: number) =>
+    request<InviteOut>(`/people/${id}/invite`, {
+      method: "POST",
+      auth: true,
+    }),
+  deviceLink: () =>
+    request<DeviceLinkOut>("/people/device-link", { auth: true }),
 };

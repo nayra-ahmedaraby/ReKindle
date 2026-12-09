@@ -135,3 +135,28 @@ export interface SubscriptionOut {
   id: number;
   endpoint: string;
 }
+
+export interface PersonIn {
+  name: string;
+  relation: string;
+  note?: string | null;
+}
+
+export interface PersonOut {
+  id: number;
+  name: string;
+  relation: string;
+  note: string | null;
+  face_registered: boolean;
+  face_registered_at: string | null;
+  invite_pending: boolean;
+}
+
+export interface InviteOut {
+  url: string;
+  expires_at: string;
+}
+
+export interface DeviceLinkOut {
+  url: string;
+}
