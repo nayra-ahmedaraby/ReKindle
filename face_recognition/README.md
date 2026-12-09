@@ -46,12 +46,56 @@ Two caveats apply to all of these:
 |---|---|---|
 | 1: single images, test identities | MobileFaceNet + BlazeFace, tau 0.28 | Identification 99.3%, false matches 0.47% (95% CI 0.25–0.80%), unknown 99.5% |
 | 1: synthetic occlusion | same | Every condition passes, worst 92.2% identification |
-| 2: simulated video, per tracked face | same, 3-of-5 vote | Identification 94.3–99.2% (sunglasses lowest). False matches 0.3–1.1%; clean is 1.11%, CI up to 1.84%. Unknown ≥ 98.8%. Name shown after a median 0.32 s. |
+| 2: simulated video, per tracked face | MobileFaceNet + BlazeFace without re-detect, 3-of-5 vote | Identification 94.3–99.2% (sunglasses lowest). False matches 0.3–1.1%; clean is 1.11%, CI up to 1.84%. Unknown ≥ 98.8%. Name shown after a median 0.32 s. |
 | 7: browser vs Python | Chrome, WASM | Alignment pixel-identical, embedding cosine ≥ 0.999999, overlay decisions 100% identical on 119 frames |
 | 7: browser latency | laptop, and Chrome's 4× / 6× CPU slowdown as a phone proxy | 60 ms per 720p frame on a laptop. 4×: 244–341 ms; 6×: 380–512 ms. About 2 s to a name in the worst case. |
-
 | 8: official LFW pairs (6,000 pairs, 10-fold) | MobileFaceNet + BlazeFace | Accuracy 99.25% ± 0.30, AUC 0.996, 0 missed faces. At tau 0.28: 98.1% of same-person pairs accepted, 0.03% of different-person pairs. R50: 99.50%. Original FaceNet + MTCNN: 97.27%. |
 | 8: slices by perceived attribute (LFW attribute labels), at tau 0.28 | MobileFaceNet | Women's same-person pairs rejected 3.3% (95% CI 2.2–5.0) vs men 1.1% (0.8–1.7): a safe failure ("unknown"), but lower availability for women. Too few Black (60) and Asian (135) same-person pairs, and too few different-person pairs per group, to judge false matches by group. |
+
+### Detailed results
+
+**Stage 1: single images, test identities.** MobileFaceNet + BlazeFace with re-detect (`mediapipe_refine`), τ = 0.28, δ = 0.05. The confidence intervals come from bootstrapping over identities. AUC and TAR are measured on pairs drawn from this split, not on the official LFW pairs (for those, see Step 8).
+
+| Metric | Result | 95% CI | Target | Status |
+|---|---|---|---|---|
+| Identification | 99.34% | 98.91–99.70% | ≥ 90% | Pass |
+| False matches (all probes) | 0.47% | 0.25–0.80% | < 2% | Pass |
+| Strangers reported unknown | 99.49% | 99.13–99.73% | ≥ 95% | Pass |
+| Verification AUC | 0.9941 | — | — | — |
+| TAR @ FAR = 1% | 98.76% | — | — | — |
+| TAR @ FAR = 0.1% | 98.24% | — | — | — |
+| Images with no face detected | 0 / 4,324 | — | — | — |
+
+**Stage 2: simulated video, per tracked face.** Test split: 95 enrolled identities, 3-of-5 vote. This run used plain BlazeFace, before the re-detect step was added. Confidence intervals are bootstrapped over identities. Time to a name is counted in clip time at 10 fps, starting when the face first appears; it is not processing latency (see the Step 7 latency row above).
+
+| Condition | Identification (95% CI) | False matches (95% CI) | Strangers unknown | Named within 2 s | Time to name, median | Time to name, 95th pct |
+|---|---|---|---|---|---|---|
+| clean | 99.00% (97.20–100%) | 1.11% (0.49–1.84%) | 98.76% | 99.00% | 0.32 s | 0.32 s |
+| blur_s2 | 99.00% (97.22–100%) | 0.96% (0.46–1.65%) | 98.92% | 99.00% | 0.32 s | 0.33 s |
+| dark_mid | 98.50% (95.98–100%) | 0.70% (0.28–1.27%) | 99.22% | 98.50% | 0.31 s | 0.32 s |
+| jpeg_q15 | 99.17% (97.40–100%) | 0.86% (0.36–1.52%) | 99.04% | 99.17% | 0.32 s | 0.32 s |
+| lowres_0.3 | 99.17% (97.40–100%) | 0.93% (0.44–1.63%) | 98.96% | 99.17% | 0.32 s | 0.32 s |
+| sunglasses | 94.33% (90.61–97.21%) | 0.30% (0.11–0.59%) | 99.67% | 94.33% | 0.32 s | 0.79 s |
+| mask | 95.17% (91.82–97.79%) | 0.74% (0.30–1.34%) | 99.18% | 94.50% | 0.32 s | 0.42 s |
+| patch_25pct | 94.50% (91.18–97.35%) | 0.67% (0.27–1.17%) | 99.25% | 94.50% | 0.32 s | 0.49 s |
+| glasses_cam | 96.33% (93.42–98.78%) | 0.98% (0.45–1.58%) | 98.90% | 96.33% | 0.32 s | 0.33 s |
+
+Occlusion leaves the median time almost unchanged but lengthens the slowest cases (95th percentile up to 0.79 s with sunglasses).
+
+**Step 8: slices of the official LFW pairs**, by perceived attribute (LFW attribute labels), MobileFaceNet + BlazeFace with re-detect, τ = 0.28. The confidence intervals are Wilson intervals. A different-person pair counts only if both photos are in the slice.
+
+| Slice | Same / different pairs | Same-person rejected (95% CI) | Different-person accepted (95% CI) | Note |
+|---|---|---|---|---|
+| male | 2,031 / 1,649 | 1.13% (0.76–1.69%) | 0.00% (0.00–0.23%) | |
+| female | 636 / 173 | 3.30% (2.17–4.99%) | 0.58% (0.10–3.20%) | |
+| white | 1,995 / 1,497 | 1.60% (1.14–2.26%) | 0.00% (0.00–0.26%) | |
+| black | 60 / 7 | 1.67% (0.29–8.86%) | 0.00% (0.00–35.4%) | small sample |
+| asian | 135 / 17 | 1.48% (0.41–5.24%) | 5.88% (1.05–26.98%) | small sample (1 of 17) |
+| senior | 328 / 84 | 1.22% (0.48–3.09%) | 0.00% (0.00–4.37%) | |
+| youth_child | 382 / 178 | 1.83% (0.89–3.73%) | 0.00% (0.00–2.11%) | |
+| eyeglasses | 325 / 70 | 1.54% (0.66–3.55%) | 0.00% (0.00–5.20%) | |
+
+Women's same-person pairs are rejected about 3× as often as men's, and the confidence intervals don't overlap. The failure is the safe kind ("unknown", never a wrong name), but women will be recognised less reliably. LFW has too few different-person pairs per group to say anything about false matches by race. A 0% with an upper bound of 35% is not evidence of no false matches. Step 6 needs a balanced set of participants to answer that.
 
 **Other findings:**
 - **Detector choice.** ArcFace R50 is as accurate on clean faces, but at 167 MB it is too large for the browser. The old MTCNN detector missed 14% of faces with sunglasses; BlazeFace misses under 1%.
