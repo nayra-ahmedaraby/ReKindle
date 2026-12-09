@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekindle: latency benchmark</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="page">
+<h1>Latency benchmark</h1>
+<p>Full per-frame pipeline (detect, align, quality, embed, match, vote) on 1280×720 and small frames from the
+  fixtures. No camera needed. Options: <code>?threads=1</code>, <code>?n=60</code>.</p>
+<p id="status">loading…</p>
+<pre id="summary"></pre>
+<script type="module" src="js/bench.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+numpy
+pandas
+scikit-learn
+pillow
+torch
+torchvision
+facenet-pytorch
+onnxruntime        # onnxruntime-gpu on a CUDA machine (e.g. Colab); not both
+mediapipe          # BlazeFace detector
+# browser tests (web/tests/test_web.py) drive the system Google Chrome
+playwright
