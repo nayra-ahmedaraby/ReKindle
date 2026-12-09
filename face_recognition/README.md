@@ -9,6 +9,8 @@ The module has two parts:
 - a **Python evaluation harness** (`rekindle_face/`, `run_stage*.py`), where the pipeline was designed and the thresholds were locked;
 - a **browser app** (`web/`) that runs the same pipeline. A parity test proves it matches Python.
 
+How the model was chosen, calibrated and tested: [ML_WORKFLOW.md](ML_WORKFLOW.md).
+
 ## Pipeline
 
 ```
