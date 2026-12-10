@@ -48,6 +48,53 @@ export class BlazeFace {
     return d2 ? shift(d2, x0, y0) : d;
   }
 
+  /** Every face (multi-person page) -> [{box, landmarks, score}], largest first, at most maxFaces.
+   *  Same steps as detect() per face: full frame, centre fallback if nothing is found, then a
+   *  re-detect on a crop around each face. In the crop the face nearest the centre is kept (not the
+   *  largest), so a neighbour's face in the same crop can't replace it. detect() is unchanged. */
+  detectAll(img, maxFaces = 4) {
+    const { width: w, height: h } = img;
+    let found = this.detectOnceAll(img);
+    if (!found.length) {
+      for (const frac of this.centerFallback) {
+        const side = Math.floor(Math.min(h, w) * frac);
+        if ((side === h && side === w) || side < 240) continue;
+        const x0 = Math.floor((w - side) / 2), y0 = Math.floor((h - side) / 2);
+        found = this.detectOnceAll(cropPadded(img, x0, y0, side)).map((c) => shift(c, x0, y0));
+        if (found.length) break;
+      }
+    }
+    found.sort((a, b) => boxArea(b.box) - boxArea(a.box));
+    found = found.slice(0, maxFaces);
+    if (this.refine) found = found.map((d) => this.refineOne(img, d));
+    const kept = [];
+    for (const d of found.sort((a, b) => b.score - a.score))
+      if (!kept.some((k) => iouBox(k.box, d.box) > 0.5)) kept.push(d);
+    return kept.sort((a, b) => boxArea(b.box) - boxArea(a.box));
+  }
+
+  refineOne(img, d) {
+    const { width: w, height: h } = img;
+    const side = Math.round(Math.max(d.box[2] - d.box[0], d.box[3] - d.box[1]) * this.refineScale);
+    if (side >= 0.9 * Math.min(h, w)) return d;
+    const cx = (d.box[0] + d.box[2]) / 2, cy = (d.box[1] + d.box[3]) / 2;
+    const x0 = Math.round(cx - side / 2), y0 = Math.round(cy - side / 2);
+    let best = null, bestDist = Infinity;
+    for (const c of this.detectOnceAll(cropPadded(img, x0, y0, side))) {
+      const dist = Math.hypot((c.box[0] + c.box[2]) / 2 - side / 2, (c.box[1] + c.box[3]) / 2 - side / 2);
+      if (dist < bestDist) { best = c; bestDist = dist; }
+    }
+    if (!best) return d;
+    const r = shift(best, x0, y0);
+    return iouBox(r.box, d.box) >= 0.3 ? r : d;          // must still be the same face
+  }
+
+  /** All detections in one pass, in pixel coordinates. */
+  detectOnceAll(img) {
+    const res = this.det.detect(toImageData(img));
+    return (res.detections || []).map((d) => toFace(d, img.width, img.height));
+  }
+
   detectOnce(img) {
     const res = this.det.detect(toImageData(img));
     if (!res.detections || !res.detections.length) return null;
@@ -63,6 +110,22 @@ export class BlazeFace {
   }
 
   close() { this.det.close(); }
+}
+
+function toFace(d, w, h) {
+  const kp = d.keypoints.slice(0, 4).map((k) => [k.x * w, k.y * h]);
+  if (kp[0][0] > kp[1][0]) [kp[0], kp[1]] = [kp[1], kp[0]];
+  const b = d.boundingBox;
+  return { box: [b.originX, b.originY, b.originX + b.width, b.originY + b.height], landmarks: kp,
+           score: d.categories[0].score };
+}
+
+const boxArea = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+
+function iouBox(a, b) {
+  const inter = boxArea([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+  const union = boxArea(a) + boxArea(b) - inter;
+  return union > 0 ? inter / union : 0;
 }
 
 function shift(d, x0, y0) {

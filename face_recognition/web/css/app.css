@@ -53,3 +53,5 @@ form input:not([type="checkbox"]) { display: block; width: 100%; margin-top: .25
 .ring.ok { border-color: var(--known); }
 .prompt { position: absolute; top: 4%; margin: 0; font-size: 1.5rem; font-weight: 600; text-shadow: 0 2px 6px #000; }
 .hint { position: absolute; bottom: 4%; margin: 0; font-size: 1.05rem; text-shadow: 0 2px 6px #000; }
+header .mode { color: var(--muted); font-size: .95rem; }
+header a.mode { margin-left: auto; color: inherit; }
