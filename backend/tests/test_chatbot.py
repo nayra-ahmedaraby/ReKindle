@@ -580,11 +580,6 @@ def test_prompt_tells_the_model_how_to_propose():
         assert part in prompt
 
 
-def test_chat_test_page_is_served(client):
-    r = client.get("/chat-test/")
-    assert r.status_code == 200 and "Rekindle chat test" in r.text
-
-
 # ---------- Backup model ----------
 
 

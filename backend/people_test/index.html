@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekindle people test</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #f4f6f8; color: #1c2733; max-width: 640px; margin-inline: auto; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 16px; margin-top: 28px; }
+  p.note { color: #5c6b78; font-size: 14px; line-height: 1.6; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 120px; font-size: 16px; padding: 10px; border: 1px solid #b8c2cc; border-radius: 8px; }
+  button { font-size: 15px; padding: 10px 14px; border: 0; border-radius: 8px; background: #1f6f8b; color: #fff; cursor: pointer; }
+  button.secondary { background: #5c6b78; }
+  button.danger { background: #a12b2b; }
+  button:disabled { opacity: .5; cursor: default; }
+  .person { background: #fff; border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+  .person .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .person .name { font-size: 17px; font-weight: 600; }
+  .person .rel { color: #5c6b78; font-size: 14px; }
+  .badge { font-size: 13px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+  .badge.yes { background: #dff3e6; color: #1c6b3c; }
+  .badge.wait { background: #fff1d1; color: #7a5200; }
+  .badge.no { background: #e6eaee; color: #3b4a57; }
+  .actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .link { margin-top: 10px; display: flex; gap: 8px; }
+  .link input { direction: ltr; font-size: 13px; }
+  .error { color: #a12b2b; }
+  a { color: #1f6f8b; }
+</style>
+</head>
+<body>
+<p><a href="/">→ كل الصفحات</a></p>
+<h1>الأشخاص وتسجيل الوش</h1>
+<p class="note">للفريق فقط. ضيفي الشخص، اضغطي «لينك التسجيل»، وابعتي له اللينك (واتساب مثلًا). هو بيفتحه على موبايله
+  ويسجّل وشه في فيديو 10 ثواني. الفيديو مش بيتبعت: اللي بيوصل السيرفر أرقام بتوصف الوش وصورة صغيرة واحدة.
+  اللينك بيشتغل مرة واحدة وبينتهي بعد يومين.</p>
+
+<form id="form">
+  <input id="name" placeholder="الاسم" required maxlength="100">
+  <input id="relation" placeholder="القرابة (بنت، ابن، جار…)" required maxlength="50">
+  <button>إضافة</button>
+</form>
+<p id="msg" class="note" aria-live="polite"></p>
+<div id="list"></div>
+
+<h2>جهاز المريض</h2>
+<p class="note">افتحي اللينك ده على جهاز المريض. الأشخاص المسجّلين بينزلوا عليه لوحدهم، والتعرّف بيحصل على الجهاز.</p>
+<div class="link"><input id="device" readonly><button id="copyDevice" class="secondary">نسخ</button></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const token = localStorage.getItem("rekindle_token");   // set by signing in, when AUTH_REQUIRED is true
+const headers = { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) };
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(r.status === 401 ? "محتاجة تسجيل دخول (AUTH_REQUIRED شغّال)" : (d.detail || "HTTP " + r.status));
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+function say(text, error) { $("msg").textContent = text; $("msg").className = error ? "note error" : "note"; }
+
+async function copy(input) {
+  try { await navigator.clipboard.writeText(input.value); say("اتنسخ ✓"); }
+  catch { input.select(); say("حدّدي اللينك وانسخيه"); }
+}
+
+function button(text, cls, onclick) {
+  const b = document.createElement("button");
+  b.textContent = text; b.className = cls; b.onclick = onclick;
+  return b;
+}
+
+function card(p) {
+  const div = document.createElement("div");
+  div.className = "person";
+  const top = document.createElement("div"); top.className = "top";
+  const who = document.createElement("div");
+  const name = document.createElement("span"); name.className = "name"; name.textContent = p.name;
+  const rel = document.createElement("span"); rel.className = "rel"; rel.textContent = " · " + p.relation;
+  who.append(name, rel);
+  const badge = document.createElement("span");
+  badge.className = "badge " + (p.face_registered ? "yes" : p.invite_pending ? "wait" : "no");
+  badge.textContent = p.face_registered ? "الوش متسجّل ✓" : p.invite_pending ? "مستنيين التسجيل" : "الوش مش متسجّل";
+  top.append(who, badge);
+  const actions = document.createElement("div"); actions.className = "actions";
+  const linkRow = document.createElement("div"); linkRow.className = "link"; linkRow.hidden = true;
+  actions.append(button(p.face_registered ? "لينك لإعادة التسجيل" : "لينك التسجيل", "", async () => {
+    try {
+      const inv = await api("POST", `/people/${p.id}/invite`);
+      const input = document.createElement("input"); input.readOnly = true; input.value = inv.url;
+      linkRow.replaceChildren(input, button("نسخ", "secondary", () => copy(input)));
+      linkRow.hidden = false;
+      badge.className = p.face_registered ? badge.className : "badge wait";
+      if (!p.face_registered) badge.textContent = "مستنيين التسجيل";
+      say("اللينك جاهز. بيظهر مرة واحدة بس: انسخيه دلوقتي.");
+    } catch (e) { say(e.message, true); }
+  }));
+  if (p.face_registered) actions.append(button("مسح الوش", "secondary", async () => {
+    if (!confirm(`مسح بيانات وش ${p.name}؟`)) return;
+    try { await api("DELETE", `/people/${p.id}/face`); await load(); } catch (e) { say(e.message, true); }
+  }));
+  actions.append(button("حذف", "danger", async () => {
+    if (!confirm(`حذف ${p.name} وبيانات وشه؟`)) return;
+    try { await api("DELETE", `/people/${p.id}`); await load(); } catch (e) { say(e.message, true); }
+  }));
+  div.append(top, actions, linkRow);
+  return div;
+}
+
+async function load() {
+  try {
+    const people = await api("GET", "/people");
+    $("list").replaceChildren(...people.map(card));
+    if (!people.length) say("لسه مفيش أشخاص.");
+  } catch (e) { say(e.message, true); }
+}
+
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("POST", "/people", { name: $("name").value, relation: $("relation").value });
+    $("form").reset(); say("");
+    await load();
+  } catch (e) { say(e.message, true); }
+});
+$("copyDevice").onclick = () => copy($("device"));
+api("GET", "/people/device-link").then((d) => { $("device").value = d.url; }).catch(() => {});
+load();
+setInterval(() => { if (!document.querySelector(".link:not([hidden]) input:focus")) refreshBadges(); }, 15000);
+async function refreshBadges() {
+  // Reload only when no freshly made link is on screen (it cannot be shown again)
+  if ([...document.querySelectorAll("#list .link")].every((l) => l.hidden)) await load();
+}
+</script>
+</body>
+</html>

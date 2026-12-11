@@ -52,6 +52,21 @@ These three were asked for after the fixes. The third one changes a rule in the 
 
 **Note for the project documents.** They say the system "never records or claims that a medication was taken" and that the patient view is display only. With this feature the system records that the patient pressed "Done" and reports exactly that. It still never says the medication was taken. The documents should be updated to match, or the feature left out of the demo.
 
+## People and face enrollment by link (new, December 9)
+
+The backend and the face recognition app now run as one system; steps in `RUN_ALL.md`.
+
+- `GET/POST /people`, `DELETE /people/{id}`, `DELETE /people/{id}/face`: the caregiver's list (the `familiar_people` table, which the chatbot already reads). Each person shows `face_registered` and `invite_pending`.
+- `POST /people/{id}/invite` returns `{url, expires_at}`: a link the caregiver sends to the relative. One use, 48 hours, a new link cancels the old one, only the token's hash is stored.
+- The relative opens the link (`/face/enroll.html?t=…`) and records on their own phone. `POST /face-api/invites/{token}/profile` receives 5 to 8 embeddings and one 112×112 picture. No video or frame is sent.
+- `GET /face-api/profiles` is what the patient device downloads (`X-Device-Key` when `FACE_DEVICE_KEY` is set). Recognition still runs on the device.
+- The face web app is served at `/face/` with the same strict headers as its own `serve.py`.
+- **Documents to update:** "all face data stays on the device" is no longer exact. Correct wording: *the video and the camera frames never leave the device; the embeddings and one picture of each consenting person are stored on the Rekindle server so the caregiver can manage them.*
+
+## Slow answers
+
+Groq sometimes holds a call for 20 seconds or more. With a backup model set, the main model now gets `LLM_SWITCH_SECONDS` (8) before the backup is asked, and the backup gets `LLM_TIMEOUT_SECONDS` (15) with no retry. Without a backup the main model gets `LLM_TIMEOUT_SECONDS`.
+
 ## Checking the fixes on a running server
 
 `python -m scripts.check_fixes` (server running in another terminal) prints PASS, FAIL or SKIP for each point above. Add `--token <access_token>` when `AUTH_REQUIRED=true`, or `--no-chat` to skip the points that call the real LLM.
@@ -68,6 +83,18 @@ These three were asked for after the fixes. The third one changes a rule in the 
 - `DATABASE_URL` works with databases other than SQLite.
 - `TEST_PAGES=false` turns off `/push-test/` and `/chat-test/`.
 - `requirements.txt` has fixed versions.
+
+## Facts on the patient's screen ("remember" card)
+
+- A fact has a new switch, `show_to_patient` (off by default). `POST /facts` and `PUT /facts/{id}` accept it; leaving it out of a `PUT` keeps the current setting.
+- `GET /remember` (open, like the rest of the patient view) returns the id and text of the active facts with the switch on, and nothing else. The patient screen shows them one at a time.
+- Every active fact still feeds the chatbot, whatever the switch says.
+- A database made before this change gets the new column when the server starts; existing facts stay hidden from the patient.
+
+## One server for the web app too
+
+- The server serves the built web app (`frontend/dist`) when it exists: `/`, `/patient`, `/caregiver`, `/login`. The page of links for the team moved to `/team` (it stays at `/` while the web app is not built).
+- `FRONTEND_DIR` in `.env` changes the folder.
 
 ## Still to do by hand
 

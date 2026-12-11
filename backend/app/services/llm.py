@@ -25,7 +25,6 @@ from app.routers.events import EventIn
 
 logger = logging.getLogger("rekindle.llm")
 
-LLM_TIMEOUT_SECONDS = 20
 SLOW_CALL_SECONDS = 3
 
 # Problems with the provider itself: worth asking the backup model.
@@ -283,8 +282,8 @@ def backup_is_configured() -> bool:
     return bool(settings.LLM_BACKUP_MODEL)
 
 
-def _make_client(base_url: str, api_key: str, retries: int) -> OpenAI:
-    kwargs: dict = {"api_key": api_key, "max_retries": retries, "timeout": LLM_TIMEOUT_SECONDS}
+def _make_client(base_url: str, api_key: str, retries: int, timeout: float) -> OpenAI:
+    kwargs: dict = {"api_key": api_key, "max_retries": retries, "timeout": timeout}
     if base_url:
         kwargs["base_url"] = base_url
     return OpenAI(**kwargs)
@@ -295,8 +294,10 @@ def get_llm_client() -> OpenAI:
     if not settings.LLM_API_KEY:
         raise RuntimeError("LLM_API_KEY is not configured")
     # With a backup we switch immediately instead of waiting and retrying the same model
-    retries = 0 if backup_is_configured() else 2
-    return _make_client(settings.LLM_BASE_URL, settings.LLM_API_KEY, retries)
+    # and we do not wait long for a slow answer: the backup is asked after LLM_SWITCH_SECONDS
+    if backup_is_configured():
+        return _make_client(settings.LLM_BASE_URL, settings.LLM_API_KEY, 0, settings.LLM_SWITCH_SECONDS)
+    return _make_client(settings.LLM_BASE_URL, settings.LLM_API_KEY, 2, settings.LLM_TIMEOUT_SECONDS)
 
 
 def get_backup_llm_client() -> OpenAI | None:
@@ -306,7 +307,8 @@ def get_backup_llm_client() -> OpenAI | None:
     return _make_client(
         settings.LLM_BACKUP_BASE_URL or settings.LLM_BASE_URL,
         settings.LLM_BACKUP_API_KEY or settings.LLM_API_KEY,
-        retries=1,
+        retries=0,
+        timeout=settings.LLM_TIMEOUT_SECONDS,
     )
 
 
@@ -635,3 +637,45 @@ def answer_question(
     raw_content = (getattr(message, "content", None) or "") if message else ""
     parsed = _extract_json_payload(raw_content)
     return verify_and_format_response(parsed, context, request_text, intake_text)
+
+
+REPHRASE_PROMPT = """You rewrite one sentence. A caregiver wrote a fact ABOUT a person living with \
+Alzheimer's. Rewrite it as a sentence said TO that person, in the second person, warm and simple.
+
+Rules:
+- Keep exactly the same facts. Add nothing, remove nothing, do not explain.
+- Same language and dialect as the input (Egyptian Arabic stays Egyptian Arabic).
+- One short sentence, or two at most. No greeting, no quotes, no emoji.
+- If the patient's name is given, use it only to choose masculine or feminine wording.
+- Answer with JSON only: {"patient_text": "..."}"""
+
+
+def rephrase_for_patient(text: str, patient_name: str | None, client: OpenAI | None = None) -> str | None:
+    """A fact about the patient, reworded to be read by the patient. None when the model's
+    answer is unusable. Errors from the provider are raised to the caller."""
+    user = json.dumps({"fact": text, "patient_name": patient_name}, ensure_ascii=False)
+    messages = [{"role": "system", "content": REPHRASE_PROMPT}, {"role": "user", "content": user}]
+
+    def ask(llm_client: OpenAI, model: str):
+        extra = {"reasoning_effort": settings.LLM_REASONING_EFFORT} if settings.LLM_REASONING_EFFORT else {}
+        return llm_client.chat.completions.create(
+            model=model, temperature=0, response_format={"type": "json_object"}, messages=messages, **extra)
+
+    try:
+        completion = ask(client or get_llm_client(), settings.LLM_MODEL)
+    except BACKUP_WORTHY_ERRORS:
+        backup = None if client is not None else get_backup_llm_client()
+        if backup is None:
+            raise
+        completion = ask(backup, settings.LLM_BACKUP_MODEL)
+
+    choices = getattr(completion, "choices", None) or []
+    message = getattr(choices[0], "message", None) if choices else None
+    payload = _extract_json_payload((getattr(message, "content", None) or "") if message else "")
+    suggestion = payload.get("patient_text") if isinstance(payload, dict) else None
+    if not isinstance(suggestion, str):
+        return None
+    suggestion = " ".join(suggestion.split())
+    if not suggestion or len(suggestion) > settings.FACT_MAX_CHARS:
+        return None
+    return suggestion

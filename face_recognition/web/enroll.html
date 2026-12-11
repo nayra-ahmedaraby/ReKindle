@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-entry="remote_enroll">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rekindle: تسجيل الوش</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:,">
+<style>
+  main.enroll { display: block; max-width: 560px; margin-inline: auto; }
+  .stage.tall { aspect-ratio: 3 / 4; max-height: 62vh; margin-inline: auto; }
+  .stage.tall video { object-fit: cover; }
+  .card { background: var(--panel); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; line-height: 1.7; }
+  .card h1 { font-size: 1.25rem; margin: 0 0 .5rem; }
+  .card ul { margin: .5rem 0; padding-inline-start: 1.2rem; color: var(--muted); font-size: .9rem; }
+  .big { width: 100%; font-size: 1.1rem; padding: .8rem; background: var(--known); border-color: var(--known); }
+  .ok { color: #7be0a4; } .bad { color: #ffb4aa; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Rekindle</strong>
+  <span id="status" role="status">جاري التحميل…</span>
+</header>
+
+<main class="enroll">
+  <section class="card" id="intro" hidden>
+    <h1 id="who"></h1>
+    <p id="why"></p>
+    <ul>
+      <li>هنسجّل فيديو قصير (حوالي 10 ثواني) لوشّك، زي تعريف الوش في الموبايل.</li>
+      <li>الفيديو بيتحلّل على موبايلك وبيتمسح فورًا. <b>مش بيتبعت لأي مكان.</b></li>
+      <li>اللي بيتحفظ: أرقام بتوصف شكل الوش، وصورة صغيرة واحدة ليك.</li>
+      <li>تقدر تطلب مسحها في أي وقت من اللي بعتلك اللينك.</li>
+    </ul>
+    <label class="consent">
+      <input id="consent" type="checkbox">
+      <span>أنا موافق/ة إن وشّي يتسجّل عشان النظارة تتعرّف عليّ.</span>
+    </label>
+    <p><button id="start" class="big" type="button" disabled>ابدأ التسجيل</button></p>
+  </section>
+
+  <section id="camera" hidden>
+    <div class="stage tall">
+      <video id="video" playsinline muted class="mirror"></video>
+      <div id="guide" class="guide">
+        <div class="ring" id="ring"></div>
+        <p id="prompt" class="prompt"></p>
+        <p id="hint" class="hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <p id="resultText"></p>
+    <p><button id="retry" type="button" hidden>سجّل تاني</button></p>
+  </section>
+</main>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>

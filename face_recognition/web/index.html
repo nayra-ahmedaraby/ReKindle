@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-entry="app">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rekindle: face recognition</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header>
+  <strong>Rekindle</strong> <a class="mode" href="multi.html">several people at once</a>
+  <span id="status" role="status">Loading…</span>
+</header>
+
+<main>
+  <section class="viewer" aria-label="Camera">
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="guide" class="guide" hidden>
+        <div class="ring" id="ring"></div>
+        <p id="prompt" class="prompt"></p>
+        <p id="hint" class="hint"></p>
+      </div>
+    </div>
+    <div id="banner" class="banner" data-state="idle" aria-live="polite">
+      <span id="bannerText">Starting the camera…</span>
+      <span id="bannerLine" class="banner-line" hidden></span>
+    </div>
+    <div class="controls">
+      <button id="btnCamera" type="button">Start camera</button>
+      <button id="btnFlip" type="button" disabled>Switch camera</button>
+      <span id="perf" class="perf"></span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <h2>People</h2>
+    <ul id="people" class="people"></ul>
+    <p id="noPeople" class="muted">Nobody is enrolled yet.</p>
+
+    <h2 id="enrollTitle">Add a person</h2>
+    <form id="enrollForm" autocomplete="off">
+      <label>Name <input id="fName" required maxlength="40"></label>
+      <label>Relationship <input id="fRel" maxlength="40" placeholder="e.g. daughter"></label>
+      <label class="consent">
+        <input id="fConsent" type="checkbox" required>
+        <span>This person agrees to be recognised. Only a few numbers describing their face and one small
+          picture are kept, on this device only, until they are deleted.</span>
+      </label>
+      <button id="btnEnroll" type="submit" disabled>Record 10-second face video</button>
+      <p id="enrollMsg" class="muted" aria-live="polite"></p>
+    </form>
+
+    <h2>Privacy</h2>
+    <p class="muted" id="privacyText">Camera frames are processed on this device and discarded immediately. Nothing is uploaded:
+      the page is not allowed to connect anywhere but its own server, and it loads no third-party code.</p>
+    <button id="btnWipe" type="button" class="danger">Delete everyone</button>
+  </aside>
+</main>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>

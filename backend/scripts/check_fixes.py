@@ -25,6 +25,7 @@ args = None
 results: list[tuple[str, str, str]] = []        # (PASS | FAIL | SKIP, point, detail)
 created_events: list[int] = []
 created_facts: list[int] = []
+created_people: list[int] = []
 done_title = ""          # the test medication the script pressed "Done" on
 
 
@@ -214,6 +215,58 @@ def chat(question: str, previous: str | None = None, history: list | None = None
     return status, data if isinstance(data, dict) else None
 
 
+def check_people_and_faces() -> None:
+    """People, the enrollment link and the face profile endpoints (no camera needed)."""
+    import base64
+    import math
+    import random
+    import struct
+
+    person = expect_status("A person can be added", "POST", "/people",
+                           {"name": "check_fixes person", "relation": "test"}, 201)
+    if not person:
+        return
+    created_people.append(person["id"])
+    invite = expect_status("An enrollment link is made for the person", "POST", f"/people/{person['id']}/invite", None, 201)
+    if not invite:
+        return
+    token = invite["url"].split("?t=")[-1]
+    record("/face/enroll.html?t=" in invite["url"], "The link points at the recording page", invite["url"].split("?")[0])
+    status, info = call("GET", f"/face-api/invites/{token}")
+    record(status == 200 and info.get("person_name") == "check_fixes person", "The link says who it is for", f"got {status}")
+    record(call("GET", "/face-api/invites/wrong-token")[0] == 404, "A wrong link is refused")
+
+    rng = random.Random(20261209)                    # a made-up face: random numbers, nobody's
+    centre = [rng.gauss(0, 1) for _ in range(512)]
+    vectors = []
+    for _ in range(6):
+        v = [c + rng.gauss(0, 0.2) for c in centre]
+        norm = math.sqrt(sum(x * x for x in v))
+        vectors.append([x / norm for x in v])
+    status, model = call("GET", "/face-api/profiles")
+    if status != 200:
+        record(None, "Face profiles", f"GET /face-api/profiles answered {status} (a device key is set): skipped")
+        return
+    body = {"model_version": model["model_version"], "consent": True,
+            "embeddings": base64.b64encode(b"".join(struct.pack("<512f", *v) for v in vectors)).decode(),
+            "thumbnail": base64.b64encode(bytes(112 * 112 * 3)).decode()}
+    record(call("POST", f"/face-api/invites/{token}/profile", {**body, "consent": False})[0] == 422,
+           "A profile without consent is refused")
+    record(call("POST", f"/face-api/invites/{token}/profile", body)[0] == 201, "A profile is saved through the link")
+    record(call("POST", f"/face-api/invites/{token}/profile", body)[0] == 410, "The link works only once")
+    status, data = call("GET", "/face-api/profiles")
+    names = [p["name"] for p in data["profiles"]] if status == 200 else []
+    record("check_fixes person" in names, "The patient device receives the new profile")
+    record(call("DELETE", f"/people/{person['id']}")[0] == 204, "Deleting the person works")
+    created_people.remove(person["id"])
+    status, data = call("GET", "/face-api/profiles")
+    record(status == 200 and "check_fixes person" not in [p["name"] for p in data["profiles"]],
+           "A deleted person's face data is gone from the device list")
+    status = call("GET", "/face/enroll.html")[0]
+    record(None if status == 404 else status == 200, "The face web app is served at /face/",
+           "404: face_recognition/web is not beside backend/ (see RUN_ALL.md)" if status == 404 else "")
+
+
 def check_chat() -> None:
     print("\n--- Chatbot (calls the real LLM) ---")
     if args.no_chat:
@@ -286,6 +339,8 @@ def check_chat() -> None:
 
 
 def clean_up() -> None:
+    for person_id in created_people:
+        call("DELETE", f"/people/{person_id}")
     for event_id in created_events:
         call("DELETE", f"/events/{event_id}")
     for fact_id in created_facts:
@@ -310,6 +365,7 @@ def main() -> int:
         check_patient_view()
         check_login()
         check_patient_and_done()
+        check_people_and_faces()
         check_chat()
     finally:
         clean_up()

@@ -319,9 +319,9 @@ def test_deleted_event_stops_being_active(client, db, monkeypatch):
 
 
 def test_test_push_endpoint(client, db, sent_pushes):
-    assert client.post("/reminders/test").json() == {"sent": False, "subscriptions": 0}
+    assert client.post("/reminders/test").json() == {"sent": False, "subscriptions": 0, "problem": "no_subscription"}
     add_subscription(db)
-    assert client.post("/reminders/test").json() == {"sent": True, "subscriptions": 1}
+    assert client.post("/reminders/test").json() == {"sent": True, "subscriptions": 1, "problem": None}
     assert json.loads(sent_pushes[0]["data"])["title"] == "Rekindle"
     assert db.query(ReminderLog).count() == 0        # a test push is not a reminder
 

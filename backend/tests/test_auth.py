@@ -142,7 +142,7 @@ def test_caregiver_endpoints_work_with_a_token(client, caregiver, auth_on):
     assert client.delete(f"/events/{created.json()['id']}", headers=headers).status_code == 204
 
 
-@pytest.mark.parametrize("path", ["/schedule/today", "/reminders/active", "/push-test/"])
+@pytest.mark.parametrize("path", ["/schedule/today", "/reminders/active", "/push/vapid-public-key"])
 def test_patient_view_never_needs_a_token(client, auth_on, path):
     assert client.get(path).status_code == 200
 

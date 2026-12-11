@@ -46,8 +46,6 @@ class Settings:
     # Limits that keep the chatbot prompt inside the LLM's token limit
     FACT_MAX_CHARS = int(os.getenv("FACT_MAX_CHARS", "500"))
     MAX_ACTIVE_FACTS = int(os.getenv("MAX_ACTIVE_FACTS", "100"))
-    # The team's test pages (/push-test/, /chat-test/). Set to false outside development.
-    TEST_PAGES = os.getenv("TEST_PAGES", "true").strip().lower() in ("1", "true", "yes")
     LLM_BASE_URL = os.getenv("LLM_BASE_URL", "")
     LLM_API_KEY = os.getenv("LLM_API_KEY", "")
     LLM_MODEL = os.getenv("LLM_MODEL", "")
@@ -58,6 +56,10 @@ class Settings:
     LLM_BACKUP_BASE_URL = os.getenv("LLM_BACKUP_BASE_URL", "")
     LLM_BACKUP_API_KEY = os.getenv("LLM_BACKUP_API_KEY", "")
     LLM_BACKUP_MODEL = os.getenv("LLM_BACKUP_MODEL", "")
+    # How long to wait for one answer. With a backup model, the main model gets only
+    # LLM_SWITCH_SECONDS before the backup is asked, so a stuck call costs seconds, not half a minute.
+    LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "15"))
+    LLM_SWITCH_SECONDS = float(os.getenv("LLM_SWITCH_SECONDS", "8"))
 
     # All stored times are wall-clock times in this zone
     TIMEZONE = os.getenv("TIMEZONE", "Africa/Cairo")
@@ -74,6 +76,25 @@ class Settings:
     # Wrong passwords allowed per username and address before sign-in is paused
     LOGIN_MAX_FAILURES = int(os.getenv("LOGIN_MAX_FAILURES", "5"))
     LOGIN_LOCK_MINUTES = int(os.getenv("LOGIN_LOCK_MINUTES", "5"))
+
+
+    # The built web app (frontend/dist, made by "npm run build"), served at / when it exists
+    FRONTEND_DIR = os.getenv("FRONTEND_DIR", str(BACKEND_DIR.parent / "frontend" / "dist"))
+
+    # Face recognition (runs in the browser; the server only stores the profiles)
+    # The folder of the face web app, served at /face/ when it exists
+    FACE_WEB_DIR = os.getenv("FACE_WEB_DIR", str(BACKEND_DIR.parent / "face_recognition" / "web"))
+    # Must match web/js/locked.js: embeddings of another model are refused
+    FACE_MODEL_VERSION = os.getenv("FACE_MODEL_VERSION", "arcface-w600k_mbf")
+    FACE_MATCH_TAU = float(os.getenv("FACE_MATCH_TAU", "0.28"))
+    # How long an enrollment link sent to a relative stays valid
+    FACE_INVITE_HOURS = int(os.getenv("FACE_INVITE_HOURS", "48"))
+    # The patient's device sends this key to download the profiles. Empty = open,
+    # allowed only while AUTH_REQUIRED is false.
+    FACE_DEVICE_KEY = os.getenv("FACE_DEVICE_KEY", "")
+    # The address relatives reach the server at, e.g. https://rekindle.example.com
+    # Empty = the address the caregiver's own request came to.
+    PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
 
 settings = Settings()

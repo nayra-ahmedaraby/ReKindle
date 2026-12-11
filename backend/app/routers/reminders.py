@@ -23,7 +23,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import PushSubscription, ReminderAck
 from app.routers.auth import require_caregiver
-from app.services.push_sender import push_is_configured, send_push_to_patient
+from app.services.push_sender import push_is_configured, push_problem, send_push_to_patient
 from app.services.occurrences import get_occurrences
 from app.services.scheduler import occurrences_in_window
 
@@ -86,6 +86,8 @@ def confirmations_for_day(db: Session, patient_id: int, day: date, now: datetime
 class TestPushOut(BaseModel):
     sent: bool
     subscriptions: int
+    # Why nothing was sent: "no_subscription", "key_file_missing" or "send_failed"
+    problem: str | None = None
 
 
 @router.get("/active", response_model=list[ActiveReminderOut])
@@ -163,4 +165,12 @@ def send_test_push(db: Session = Depends(get_db)):
     sent = send_push_to_patient(db, settings.PATIENT_ID, occ)
     # Counted after sending, because expired subscriptions were just removed
     count = db.query(PushSubscription).filter_by(patient_id=settings.PATIENT_ID).count()
-    return {"sent": sent, "subscriptions": count}
+    problem = None
+    if not sent:
+        if count == 0:
+            problem = "no_subscription"
+        elif "key file" in (push_problem() or ""):
+            problem = "key_file_missing"
+        else:
+            problem = "send_failed"
+    return {"sent": sent, "subscriptions": count, "problem": problem}

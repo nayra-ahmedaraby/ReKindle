@@ -1,0 +1,34 @@
+# Real people's data: never commit (consent register, clips, embeddings, results)
+real_data/
+*.part.mp4
+
+# Model weights: download them (see README); InsightFace weights are non-commercial only
+*.onnx
+*.tflite
+
+# Caches and run outputs, all regenerable
+*.npz
+stress_cache/
+stage2_cache/
+old_run/
+*_log*.txt
+status*.txt
+*_results*.csv
+*_summary*.csv
+sweep_val*.csv
+stage2_*.csv
+threshold.json
+
+# Python / Node
+.venv/
+__pycache__/
+.pytest_cache/
+web/node_modules/
+web/.cert/
+web/vendor/
+web/models/
+web/fixtures/
+
+# Step 8 inputs/outputs: third-party attribute file (download) and regenerable results
+lfw_attributes.txt
+lfw_pairs*.json

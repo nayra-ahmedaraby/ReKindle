@@ -6,6 +6,7 @@ because /reminders/active still shows the reminder on the patient view.
 """
 import json
 import logging
+import os
 from urllib.parse import urlsplit
 
 from pywebpush import WebPushException, webpush
@@ -17,6 +18,20 @@ from app.models import PushSubscription
 logger = logging.getLogger("rekindle.push")
 
 PUSH_TIMEOUT_SECONDS = 10
+
+
+def push_problem() -> str | None:
+    """Why a push cannot be sent from this server, or None when the settings are complete."""
+    if not settings.VAPID_PUBLIC_KEY:
+        return "VAPID_PUBLIC_KEY is empty in .env"
+    if not settings.VAPID_SUBJECT:
+        return "VAPID_SUBJECT is empty in .env"
+    key = settings.VAPID_PRIVATE_KEY
+    if not key:
+        return "VAPID_PRIVATE_KEY is empty in .env"
+    if key.endswith(".pem") and not os.path.isfile(key):
+        return f"the key file {os.path.basename(key)} is not in the backend folder"
+    return None
 
 
 def push_is_configured() -> bool:
